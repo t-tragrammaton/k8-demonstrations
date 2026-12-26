@@ -74,7 +74,7 @@ See [docs/gitops.md](docs/gitops.md). CI builds an image. CD deploys a Git revis
 
 ## CI/CD
 
-`.github/workflows/ci.yaml` runs lint, tests, Helm validation, Terraform validation, image builds, Trivy scans, and SBOM generation. Critical or high findings fail the job. `.github/workflows/publish.yaml` runs only after the `ci` workflow succeeds for a push to `main`, checks out the exact tested commit, and publishes immutable commit-SHA image tags to GHCR. Publishing does not automatically change the cluster: update the image tag in the Helm values and commit the desired state for Argo CD to sync.
+`.github/workflows/ci.yaml` runs lint, tests, Helm validation, Terraform validation, image builds, Trivy scans, and SBOM generation. Critical or high findings fail the job. `.github/workflows/publish.yaml` runs only after the `ci` workflow succeeds for a push to `main`, checks out the exact tested commit, and publishes immutable commit-SHA image tags to GHCR. It then updates `helm/platform/values-local.yaml` with those image references and commits the desired state for Argo CD to sync. A stale-run guard prevents an older workflow from rolling `main` back to an earlier image. Because the update is pushed with `GITHUB_TOKEN`, it does not recursively trigger another push workflow.
 
 ## Monitoring
 
