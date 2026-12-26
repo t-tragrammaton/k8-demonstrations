@@ -9,7 +9,7 @@ venv:
 	$(PYTHON) -m venv $(VENV)
 
 install: venv
-	$(BIN)/pip install --upgrade pip==24.3.1
+	$(BIN)/pip install --upgrade pip==26.3.1
 	$(BIN)/pip install -r app/requirements-dev.txt
 
 lint:

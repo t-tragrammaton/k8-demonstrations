@@ -13,7 +13,7 @@ RUN apk upgrade --no-cache \
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY app/requirements.txt /build/requirements.txt
-RUN pip install --upgrade pip==24.3.1 && pip install -r /build/requirements.txt
+RUN pip install --upgrade pip==26.3.1 && pip install -r /build/requirements.txt
 
 
 FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
@@ -32,6 +32,9 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY app/common /app/common
 COPY app/worker /app/worker
+
+RUN /opt/venv/bin/python -m pip uninstall -y pip \
+    && /usr/local/bin/python -m pip uninstall -y pip
 
 USER 10001:10001
 
