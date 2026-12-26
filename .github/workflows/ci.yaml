@@ -106,7 +106,7 @@ jobs:
           docker build -f app/api/Dockerfile -t docproc-api:ci .
           docker build -f app/worker/Dockerfile -t docproc-worker:ci .
       - name: Scan API image
-        uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           image-ref: docproc-api:ci
           format: sarif
@@ -114,7 +114,7 @@ jobs:
           exit-code: "1"
           severity: CRITICAL,HIGH
       - name: Scan worker image
-        uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           image-ref: docproc-worker:ci
           format: sarif
@@ -122,7 +122,7 @@ jobs:
           exit-code: "1"
           severity: CRITICAL,HIGH
       - name: SBOM
-        uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           image-ref: docproc-api:ci
           format: cyclonedx
@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Scan Helm and Terraform
-        uses: aquasecurity/trivy-action@6c175e9c4083a92bbca2f9724c8a5e33bc2d97a5
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           scan-type: config
           scan-ref: .

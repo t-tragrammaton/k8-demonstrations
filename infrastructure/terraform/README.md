@@ -29,8 +29,10 @@ Prefer GitHub OIDC to Azure workload identity. Keep long-lived client secrets ou
 ```bash
 cd infrastructure/terraform/environments/azure
 terraform init
-terraform plan
-terraform apply
+terraform plan -var='api_server_authorized_ip_ranges=["203.0.113.10/32"]'
+terraform apply -var='api_server_authorized_ip_ranges=["203.0.113.10/32"]'
 ```
+
+Replace `203.0.113.10/32` with the CIDR ranges that should reach the AKS API server. The module rejects an empty list and `0.0.0.0/0`.
 
 Point `helm/platform/values-azure.yaml` at the published API and worker images, then install the chart against the AKS kubeconfig.

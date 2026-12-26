@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM python:3.12.8-slim-bookworm AS builder
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -8,14 +8,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /build
-RUN python -m venv /opt/venv
+RUN apk upgrade --no-cache \
+    && python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY app/requirements.txt /build/requirements.txt
 RUN pip install --upgrade pip==24.3.1 && pip install -r /build/requirements.txt
 
 
-FROM python:3.12.8-slim-bookworm AS runtime
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -23,8 +24,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH="/app/common/src:/app/api/src" \
     APP_HOME=/app
 
-RUN groupadd --system --gid 10001 appuser \
-    && useradd --system --uid 10001 --gid appuser --home /app --shell /usr/sbin/nologin appuser
+RUN apk upgrade --no-cache \
+    && addgroup -S -g 10001 appuser \
+    && adduser -S -D -H -u 10001 -G appuser -s /sbin/nologin appuser
 
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv

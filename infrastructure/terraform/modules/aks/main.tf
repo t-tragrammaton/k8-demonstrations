@@ -10,6 +10,10 @@ resource "azurerm_kubernetes_cluster" "this" {
     vm_size    = var.node_vm_size
   }
 
+  api_server_access_profile {
+    authorized_ip_ranges = var.api_server_authorized_ip_ranges
+  }
+
   identity {
     type = "SystemAssigned"
   }

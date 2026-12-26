@@ -32,3 +32,8 @@ variable "node_vm_size" {
   description = "AKS node VM size."
   default     = "Standard_D2s_v5"
 }
+
+variable "api_server_authorized_ip_ranges" {
+  type        = list(string)
+  description = "CIDR ranges allowed to reach the AKS API server. Required at apply time."
+}
