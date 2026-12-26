@@ -10,7 +10,7 @@ CI builds and scans an image. CD deploys a Git revision. A green image build doe
 
 `install-argocd.sh` applies the Application, waits for the `docproc` namespace, then creates `docproc-secrets`.
 
-The Application in `gitops/applications/docproc-local.yaml` tracks `helm/platform` on `main` with automated sync, self-heal, and prune.
+The Application in `gitops/applications/docproc-local.yaml` tracks `helm/platform` on `main` with automated sync, self-heal, and prune. When an HPA is enabled, the Deployment omits `spec.replicas`, and the Application ignores replica drift so self-heal does not undo HPA scaling.
 
 Use either the Helm scripts or Argo CD as the owner of the `docproc` release. If both are active, Argo CD reports the Helm-managed objects as shared resources. To hand the namespace to Argo CD:
 
@@ -30,7 +30,8 @@ For application changes, the publish workflow automates the image promotion:
 3. Only after CI succeeds, the publish workflow builds and pushes API and worker images tagged with the exact tested commit SHA.
 4. The workflow updates `helm/platform/values-local.yaml` with the GHCR image repositories and immutable SHA tag, then commits that desired state to `main`.
 5. Argo CD detects the Helm values change and syncs the new image references.
-6. Confirm with `kubectl -n docproc get deploy docproc-api` and `kubectl -n docproc rollout status deploy/docproc-api`.
+6. The publish workflow dispatches CI on the GitOps commit. That run does not publish images again.
+7. Confirm with `kubectl -n docproc get deploy docproc-api` and `kubectl -n docproc rollout status deploy/docproc-api`.
 
 The workflow skips a stale run if `main` has advanced beyond the commit it tested. Changes to deployment configuration, such as replica counts or resource limits, can still be edited directly in the Helm values and pushed; Argo CD syncs those changes too.
 

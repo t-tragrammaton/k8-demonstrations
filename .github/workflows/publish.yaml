@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   packages: write
+  actions: write
 
 concurrency:
   group: publish-and-update-gitops
@@ -93,3 +94,17 @@ jobs:
           git commit -m "chore(gitops): deploy ${IMAGE_TAG:0:12}"
           # GITHUB_TOKEN-authored pushes do not recursively trigger push workflows.
           git push origin HEAD:main
+
+      - name: Run CI on the GitOps commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" = "${IMAGE_TAG}" ]; then
+            echo "No GitOps commit was pushed; main already has CI results."
+            exit 0
+          fi
+          # workflow_dispatch records checks on the GitOps commit.
+          # Publish ignores workflow_dispatch, so this cannot republish or loop.
+          gh workflow run ci.yaml --ref main

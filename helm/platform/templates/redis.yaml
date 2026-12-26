@@ -54,15 +54,18 @@ spec:
             tcpSocket:
               port: redis
             periodSeconds: 5
+            timeoutSeconds: 5
             failureThreshold: 12
           readinessProbe:
             tcpSocket:
               port: redis
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             tcpSocket:
               port: redis
             periodSeconds: 10
+            timeoutSeconds: 5
           resources:
             {{- toYaml .Values.redis.resources | nindent 12 }}
           securityContext:

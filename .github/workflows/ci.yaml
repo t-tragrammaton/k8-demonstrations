@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -79,6 +80,32 @@ jobs:
           helm lint helm/platform
           helm template docproc helm/platform -f helm/platform/values-local.yaml > /tmp/rendered.yaml
           test -s /tmp/rendered.yaml
+          python3 - <<'PY'
+          import sys
+
+          docs = open("/tmp/rendered.yaml").read().split("\n---\n")
+          found = set()
+          for doc in docs:
+              lines = doc.splitlines()
+              if "kind: Deployment" not in lines:
+                  continue
+              name = next((line.split(": ", 1)[1] for line in lines if line.startswith("  name: docproc-")), None)
+              if name not in ("docproc-api", "docproc-worker"):
+                  continue
+              found.add(name)
+              in_spec = False
+              for line in lines:
+                  if line == "spec:":
+                      in_spec = True
+                      continue
+                  if in_spec and line.startswith("  replicas:"):
+                      sys.exit(f"{name} pins replicas while its HPA is enabled")
+                  if in_spec and line and not line.startswith((" ", "\t")):
+                      break
+          missing = {"docproc-api", "docproc-worker"} - found
+          if missing:
+              sys.exit(f"rendered chart is missing deployments: {sorted(missing)}")
+          PY
 
   terraform:
     runs-on: ubuntu-24.04
