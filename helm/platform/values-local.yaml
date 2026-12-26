@@ -3,12 +3,12 @@ api:
   replicaCount: 2
   image:
     repository: ghcr.io/t-tragrammaton/k8-demonstrations/docproc-api
-    tag: 22c05bf6c3937c470da804ec8b48d964b5e18ca3
+    tag: 6a448f3c93af238717529daf76904a2dbd82ad1f
 worker:
   replicaCount: 1
   image:
     repository: ghcr.io/t-tragrammaton/k8-demonstrations/docproc-worker
-    tag: 22c05bf6c3937c470da804ec8b48d964b5e18ca3
+    tag: 6a448f3c93af238717529daf76904a2dbd82ad1f
 service:
   apiType: NodePort
   apiNodePort: 30080
