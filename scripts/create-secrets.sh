@@ -3,7 +3,19 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 require_cmd kubectl
-kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1 || kubectl create namespace "${NAMESPACE}"
+if ! kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1; then
+  kubectl create namespace "${NAMESPACE}"
+fi
+kubectl label namespace "${NAMESPACE}" \
+  app.kubernetes.io/managed-by=Helm \
+  pod-security.kubernetes.io/enforce=restricted \
+  pod-security.kubernetes.io/audit=restricted \
+  pod-security.kubernetes.io/warn=restricted \
+  --overwrite
+kubectl annotate namespace "${NAMESPACE}" \
+  meta.helm.sh/release-name="${RELEASE}" \
+  meta.helm.sh/release-namespace="${NAMESPACE}" \
+  --overwrite
 
 if kubectl -n "${NAMESPACE}" get secret docproc-secrets >/dev/null 2>&1; then
   echo "secret docproc-secrets already exists"

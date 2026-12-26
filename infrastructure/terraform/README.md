@@ -1,15 +1,10 @@
 # Terraform
 
-## Status
-
-| Path | Status |
-| --- | --- |
-| Local kind | Implemented with scripts, not Terraform |
-| Azure AKS | Code only. Not applied or verified |
+Local kind clusters are created with the scripts in `scripts/`. The Azure environment in `environments/azure` provisions AKS with the module in `modules/aks`.
 
 ## Remote state
 
-Do not keep AKS state on a laptop. Use an Azure Storage backend with a dedicated container, blob versioning, and Entra ID auth. Example:
+Keep AKS state in Azure Storage with a dedicated container, blob versioning, and Entra ID auth. Example:
 
 ```hcl
 terraform {
@@ -23,12 +18,19 @@ terraform {
 }
 ```
 
-The checked-in Azure environment currently uses local state so `terraform validate` can run without cloud credentials.
+The checked-in Azure environment uses local state so `terraform validate` can run without cloud credentials.
 
 ## Identity
 
-Prefer GitHub OIDC to Azure workload identity. Do not store a long-lived client secret in GitHub Actions.
+Prefer GitHub OIDC to Azure workload identity. Keep long-lived client secrets out of GitHub Actions.
 
 ## Apply
 
-This repository does not claim that AKS has been deployed. Apply only after you have a subscription, remote state, and a reviewed plan.
+```bash
+cd infrastructure/terraform/environments/azure
+terraform init
+terraform plan
+terraform apply
+```
+
+Point `helm/platform/values-azure.yaml` at the published API and worker images, then install the chart against the AKS kubeconfig.

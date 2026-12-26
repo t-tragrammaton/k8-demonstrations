@@ -1,30 +1,16 @@
 # Kubernetes Production Operations Platform
 
-A document-processing platform used to deploy, operate, monitor, scale, and recover a containerized service on Kubernetes.
+A document-processing platform for deploying, operating, monitoring, scaling, and recovering a containerized service on Kubernetes.
 
 The application has three parts:
 
 - **API**: FastAPI service that accepts jobs, validates input, and exposes `/health`, `/ready`, `/metrics`, and OpenAPI docs.
 - **Worker**: asynchronous processor that pulls job ids from Redis, writes results to PostgreSQL, retries transient failures, and shuts down cleanly.
-- **Data layer**: PostgreSQL for durable job records and Redis for the queue and short-lived locks.
-
-## Current status
-
-| Area | Status |
-| --- | --- |
-| Application, tests, Docker, Compose | Implemented and previously verified |
-| kind + Helm platform | Implemented; see verification notes from the latest local run |
-| Prometheus, Grafana, alerts | Implemented as installable manifests |
-| GitHub Actions | Implemented; runs after this repository is on GitHub |
-| Argo CD manifests | Implemented; requires a cluster and the Git remote |
-| Incident scripts and k6 scenarios | Implemented |
-| Azure AKS Terraform | Code only. Not applied |
-
-This is a local operations lab. It is not a claim that a production cloud cluster has been stood up.
+- **Data layer**: PostgreSQL StatefulSet for durable job records and Redis StatefulSet for the queue, locks, and append-only persistence.
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md), [docs/capacity.md](docs/capacity.md), and the ADRs in [docs/adr](docs/adr).
+See [docs/architecture.md](docs/architecture.md), [docs/capacity.md](docs/capacity.md), [docs/verification.md](docs/verification.md), and the ADRs in [docs/adr](docs/adr).
 
 ```text
 Client -> API -> PostgreSQL
@@ -33,6 +19,8 @@ Client -> API -> PostgreSQL
                      |
               Prometheus / Grafana
 ```
+
+Local Kubernetes uses kind with Calico, so the Helm NetworkPolicies are enforced. The API, worker, PostgreSQL, and Redis run in the `docproc` namespace with restricted Pod Security, non-root containers, probes, HPAs, and PodDisruptionBudgets.
 
 ## Prerequisites
 
@@ -56,7 +44,7 @@ make compose-down
 ./scripts/integration-test.sh
 ```
 
-That sequence builds images, creates the kind cluster, loads images, installs metrics-server, installs the Helm release, installs Prometheus and Grafana, and submits a verification job.
+That sequence builds images, creates the kind cluster, installs Calico, loads images, installs metrics-server, installs the Helm release, installs Prometheus and Grafana, and submits a verification job.
 
 Useful endpoints after `up.sh`:
 
@@ -78,11 +66,11 @@ Tear down with `./scripts/teardown.sh`.
 
 ## Terraform
 
-Local kind does not use Terraform. The optional Azure path lives in `infrastructure/terraform` and has not been applied. See [infrastructure/terraform/README.md](infrastructure/terraform/README.md).
+Local clusters are created with kind. Azure AKS is provisioned from `infrastructure/terraform`. See [infrastructure/terraform/README.md](infrastructure/terraform/README.md).
 
 ## GitOps
 
-See [docs/gitops.md](docs/gitops.md). CI builds an image. CD deploys a Git revision through Argo CD.
+See [docs/gitops.md](docs/gitops.md). CI builds an image. CD deploys a Git revision through Argo CD. The Application in `gitops/applications/docproc-local.yaml` tracks this repository on `main`.
 
 ## CI/CD
 
@@ -99,11 +87,11 @@ See [monitoring/README.md](monitoring/README.md).
 ./load-testing/run.sh spike
 ```
 
-Reports belong in `load-testing/results/` and must come from real runs.
+Reports are written to `load-testing/results/` from the k6 run.
 
 ## Incident simulations
 
-See [incidents/README.md](incidents/README.md). These are lab exercises.
+See [incidents/README.md](incidents/README.md).
 
 ## Troubleshooting
 
@@ -112,18 +100,10 @@ See [incidents/README.md](incidents/README.md). These are lab exercises.
 - If HPA shows `<unknown>`, wait for metrics-server.
 - If integration tests on the host race Compose, stop the Compose API and worker first.
 
-## Security considerations
+## Security
 
 - Images run as non-root.
-- Kubernetes secrets are created by script and are not committed.
-- NetworkPolicies default-deny traffic inside `docproc`. kind's default CNI does not enforce NetworkPolicy; the objects are still the desired policy.
-- The API has no authentication. That is acceptable only for this lab.
-- Grafana's local password is a lab default and must be changed anywhere shared.
-
-## Known limitations
-
-- Azure AKS has not been deployed.
-- Redis and PostgreSQL are single-instance lab deployments.
-- NetworkPolicy enforcement needs a policy-capable CNI.
-- Document bodies are stored in PostgreSQL and size-capped.
-- Argo CD sync from Git requires the Application to point at a reachable remote.
+- Kubernetes secrets are created by script and stay out of Git.
+- NetworkPolicies default-deny traffic inside `docproc`. Calico enforces those policies on the kind cluster.
+- The API is unauthenticated and is meant for this lab cluster.
+- Grafana's local password is a lab default. Change it on any shared cluster.

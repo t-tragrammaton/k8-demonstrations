@@ -1,11 +1,29 @@
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: v1
+kind: Service
 metadata:
   name: redis
   namespace: {{ .Values.namespace }}
   labels:
     {{- include "platform.redis.labels" . | nindent 4 }}
 spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: {{ include "platform.name" . }}
+    app.kubernetes.io/component: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "platform.redis.labels" . | nindent 4 }}
+spec:
+  serviceName: redis
   replicas: 1
   selector:
     matchLabels:
@@ -58,23 +76,13 @@ spec:
             - name: tmp
               mountPath: /tmp
       volumes:
-        - name: data
-          emptyDir: {}
         - name: tmp
           emptyDir: {}
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: redis
-  namespace: {{ .Values.namespace }}
-  labels:
-    {{- include "platform.redis.labels" . | nindent 4 }}
-spec:
-  selector:
-    app.kubernetes.io/name: {{ include "platform.name" . }}
-    app.kubernetes.io/component: redis
-  ports:
-    - name: redis
-      port: 6379
-      targetPort: redis
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.redis.storage }}

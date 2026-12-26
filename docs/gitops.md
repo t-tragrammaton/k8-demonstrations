@@ -11,6 +11,15 @@ CI builds and scans an image. CD deploys a Git revision. A green image build doe
 
 The Application in `gitops/applications/docproc-local.yaml` tracks `helm/platform` on `main` with automated sync, self-heal, and prune.
 
+Use either the Helm scripts or Argo CD as the owner of the `docproc` release. If both are active, Argo CD reports the Helm-managed objects as shared resources. To hand the namespace to Argo CD:
+
+```bash
+helm uninstall docproc -n docproc
+kubectl -n argocd annotate application docproc-local argocd.argoproj.io/refresh=hard --overwrite
+```
+
+Leave `docproc-secrets` in place. The chart does not create that Secret.
+
 ## How a commit changes the cluster
 
 1. Change `helm/platform/values-local.yaml`, for example `api.replicaCount`.

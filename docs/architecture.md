@@ -40,6 +40,10 @@ Duplicate processing is reduced with three controls: an optional `Idempotency-Ke
 - `/ready` checks PostgreSQL and Redis and returns 503 when either dependency is unavailable.
 - `/metrics` exposes Prometheus text metrics with low-cardinality labels.
 
-## Current implementation status
+## Kubernetes runtime
 
-Phase 1 implements the application, migrations, tests, Docker images, and Docker Compose. Kubernetes, Helm, Terraform, GitOps, CI, observability stack, load testing, and incident drills are planned for later phases and are not implemented yet.
+The local cluster is kind with Calico. Helm installs the API Deployment, worker Deployment, PostgreSQL StatefulSet, and Redis StatefulSet into `docproc`. A migrate Job runs Alembic before the API becomes ready. NetworkPolicies default-deny the namespace and allow only the API, worker, and migrate paths to PostgreSQL and Redis, plus DNS and metrics scrapes.
+
+Prometheus scrapes API metrics on port 8000 and worker metrics on port 9101. Grafana loads the dashboard in `monitoring/grafana/dashboards`. HorizontalPodAutoscalers scale the API and worker from CPU metrics provided by metrics-server.
+
+PostgreSQL is the source of truth and keeps a persistent volume. Redis uses a StatefulSet with append-only persistence so a pod restart does not drop the queue. Document bodies stay in PostgreSQL and are size-capped by `MAX_DOCUMENT_BYTES`.
