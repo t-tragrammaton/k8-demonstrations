@@ -21,12 +21,18 @@ kubectl -n argocd annotate application docproc-local argocd.argoproj.io/refresh=
 
 Leave `docproc-secrets` in place. The chart does not create that Secret.
 
-## How a commit changes the cluster
+## How an application commit changes the cluster
 
-1. Change `helm/platform/values-local.yaml`, for example `api.replicaCount`.
-2. Commit and push to `main`.
-3. Argo CD detects drift and syncs.
-4. Confirm with `kubectl -n docproc get deploy docproc-api`.
+For application changes, the publish workflow automates the image promotion:
+
+1. Push an application change to `main`.
+2. CI runs tests, Helm/Terraform validation, image builds, and security scans.
+3. Only after CI succeeds, the publish workflow builds and pushes API and worker images tagged with the exact tested commit SHA.
+4. The workflow updates `helm/platform/values-local.yaml` with the GHCR image repositories and immutable SHA tag, then commits that desired state to `main`.
+5. Argo CD detects the Helm values change and syncs the new image references.
+6. Confirm with `kubectl -n docproc get deploy docproc-api` and `kubectl -n docproc rollout status deploy/docproc-api`.
+
+The workflow skips a stale run if `main` has advanced beyond the commit it tested. Changes to deployment configuration, such as replica counts or resource limits, can still be edited directly in the Helm values and pushed; Argo CD syncs those changes too.
 
 ## Rollback
 
