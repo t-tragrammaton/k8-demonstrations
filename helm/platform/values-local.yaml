@@ -1,0 +1,10 @@
+environment: local
+api:
+  replicaCount: 2
+worker:
+  replicaCount: 1
+service:
+  apiType: NodePort
+  apiNodePort: 30080
+ingress:
+  enabled: false

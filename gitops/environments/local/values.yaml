@@ -1,0 +1,5 @@
+environment: local
+api:
+  replicaCount: 2
+worker:
+  replicaCount: 1

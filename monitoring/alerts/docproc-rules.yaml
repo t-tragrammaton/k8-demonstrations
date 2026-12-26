@@ -1,0 +1,68 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: docproc-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus
+spec:
+  groups:
+    - name: docproc.rules
+      rules:
+        - alert: DocprocHighHttpErrorRate
+          expr: |
+            sum(rate(docproc_api_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(docproc_api_requests_total[5m])), 0.001)
+            > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: API 5xx rate is above 5%
+            description: Check API logs, PostgreSQL readiness, and Redis readiness.
+        - alert: DocprocHighRequestLatency
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(docproc_api_request_duration_seconds_bucket[5m]))) > 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: API p95 latency is above 1s
+            description: Check API CPU, database latency, and whether HPA has scaled.
+        - alert: DocprocWorkerFailures
+          expr: increase(docproc_worker_job_failures_total[10m]) > 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Worker failures increased
+            description: Inspect worker logs for retry exhaustion, malformed messages, or dependency errors.
+        - alert: DocprocQueueGrowing
+          expr: docproc_queue_depth > 25
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Redis queue depth stayed above 25
+            description: Check worker availability, processing delay, and HPA replica count.
+        - alert: DocprocApiUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="docproc",deployment="docproc-api"} < 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: No API replicas are available
+            description: Check pod events, readiness probes, and recent rollouts.
+        - alert: DocprocHighMemory
+          expr: |
+            container_memory_working_set_bytes{namespace="docproc",container!=""}
+            /
+            clamp_min(kube_pod_container_resource_limits{namespace="docproc",resource="memory"}, 1)
+            > 0.9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: A docproc container is above 90% of its memory limit
+            description: Check for leaks, oversized documents, or limits that are too low for the workload.

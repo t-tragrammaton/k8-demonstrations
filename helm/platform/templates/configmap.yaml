@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: docproc-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+data:
+  APP_ENV: {{ .Values.environment | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  PROCESS_DELAY_MS: {{ .Values.config.processDelayMs | quote }}
+  JOB_MAX_ATTEMPTS: {{ .Values.config.jobMaxAttempts | quote }}
+  JOB_RETRY_BACKOFF_SECONDS: {{ .Values.config.jobRetryBackoffSeconds | quote }}
+  MAX_DOCUMENT_BYTES: {{ .Values.config.maxDocumentBytes | quote }}
+  WORKER_METRICS_PORT: {{ .Values.worker.metricsPort | quote }}

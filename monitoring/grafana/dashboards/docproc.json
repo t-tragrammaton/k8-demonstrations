@@ -1,0 +1,47 @@
+{
+  "title": "Document Processing Platform",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "API request rate",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "sum(rate(docproc_api_requests_total[5m]))", "legendFormat": "rps"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "API p95 latency",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(docproc_api_request_duration_seconds_bucket[5m])))", "legendFormat": "p95"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP 5xx rate",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "sum(rate(docproc_api_requests_total{status=~\"5..\"}[5m]))", "legendFormat": "5xx"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Queue depth",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "docproc_queue_depth", "legendFormat": "queue"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Worker outcomes",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [{"expr": "sum by (outcome) (rate(docproc_worker_jobs_processed_total[5m]))", "legendFormat": "{{outcome}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "API and worker replicas",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [
+        {"expr": "kube_deployment_status_replicas_available{namespace=\"docproc\",deployment=\"docproc-api\"}", "legendFormat": "api"},
+        {"expr": "kube_deployment_status_replicas_available{namespace=\"docproc\",deployment=\"docproc-worker\"}", "legendFormat": "worker"}
+      ]
+    }
+  ]
+}

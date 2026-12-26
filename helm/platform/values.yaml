@@ -1,0 +1,91 @@
+namespace: docproc
+environment: local
+
+imagePullPolicy: IfNotPresent
+
+api:
+  replicaCount: 2
+  image:
+    repository: docproc-api
+    tag: local
+  port: 8000
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+worker:
+  replicaCount: 1
+  image:
+    repository: docproc-worker
+    tag: local
+  metricsPort: 9101
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  hpa:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+
+postgres:
+  image: postgres:16.6-bookworm
+  database: docproc
+  user: docproc
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+redis:
+  image: redis:7.4.2-bookworm
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+config:
+  logLevel: INFO
+  processDelayMs: "50"
+  jobMaxAttempts: "3"
+  jobRetryBackoffSeconds: "1"
+  maxDocumentBytes: "65536"
+
+service:
+  apiType: NodePort
+  apiNodePort: 30080
+
+ingress:
+  enabled: false
+  className: nginx
+  host: docproc.local
+
+networkPolicy:
+  enabled: true
+
+podDisruptionBudget:
+  enabled: true
+  apiMinAvailable: 1
+  workerMinAvailable: 1
+
+secretName: docproc-secrets

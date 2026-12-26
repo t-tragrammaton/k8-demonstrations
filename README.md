@@ -1,6 +1,6 @@
 # Kubernetes Production Operations Platform
 
-A small document-processing platform used to practice deploying, operating, monitoring, scaling, and recovering a containerized service.
+A document-processing platform used to deploy, operate, monitor, scale, and recover a containerized service on Kubernetes.
 
 The application has three parts:
 
@@ -10,68 +10,38 @@ The application has three parts:
 
 ## Current status
 
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 1. Foundation | App, tests, Dockerfiles, Compose | Implemented in this revision |
-| 2. Kubernetes | kind, Helm, probes, policies | Not started |
-| 3. Observability | Prometheus, Grafana, alerts | Application metrics only |
-| 4. CI/CD | GitHub Actions, scans, SBOM | Not started |
-| 5. GitOps | Argo CD | Not started |
-| 6. Reliability | Incidents, k6, autoscaling | Not started |
-| 7. Cloud | Optional Azure AKS | Not started |
+| Area | Status |
+| --- | --- |
+| Application, tests, Docker, Compose | Implemented and previously verified |
+| kind + Helm platform | Implemented; see verification notes from the latest local run |
+| Prometheus, Grafana, alerts | Implemented as installable manifests |
+| GitHub Actions | Implemented; runs after this repository is on GitHub |
+| Argo CD manifests | Implemented; requires a cluster and the Git remote |
+| Incident scripts and k6 scenarios | Implemented |
+| Azure AKS Terraform | Code only. Not applied |
 
-This repository does not claim a Kubernetes or cloud deployment yet.
+This is a local operations lab. It is not a claim that a production cloud cluster has been stood up.
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) and the ADRs in [docs/adr](docs/adr).
+See [docs/architecture.md](docs/architecture.md), [docs/capacity.md](docs/capacity.md), and the ADRs in [docs/adr](docs/adr).
 
 ```text
 Client -> API -> PostgreSQL
               -> Redis queue -> Worker -> PostgreSQL
+                     ^
+                     |
+              Prometheus / Grafana
 ```
 
 ## Prerequisites
 
-- Python 3.12
-- Docker and Docker Compose, for the container path
-- PostgreSQL 16 and Redis 7, for the host-process test path
+- Docker
+- kubectl, Helm, kind
+- Python 3.12 for host tests
+- k6 for load tests
 
-## Local application setup
-
-```bash
-cp .env.example .env
-make install
-make migrate
-make test
-```
-
-Run the API and worker in separate terminals:
-
-```bash
-set -a && source .env && set +a
-export PYTHONPATH=app/common/src:app/api/src:app/worker/src
-.venv/bin/uvicorn docproc_api.main:app --host 127.0.0.1 --port 8000
-```
-
-```bash
-set -a && source .env && set +a
-export PYTHONPATH=app/common/src:app/worker/src
-.venv/bin/python -m docproc_worker.main
-```
-
-Submit a job:
-
-```bash
-curl -sS -X POST http://127.0.0.1:8000/v1/jobs \
-  -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: demo-1' \
-  -d '{"document_name":"notes.txt","content":"hello platform"}'
-```
-
-OpenAPI docs are at `http://127.0.0.1:8000/docs`. Worker metrics are exposed on port `9101` when the worker runs in Compose.
-
-## Docker Compose
+## Local Compose path
 
 ```bash
 make compose-up
@@ -79,31 +49,81 @@ curl -sS http://127.0.0.1:8000/ready
 make compose-down
 ```
 
-Compose uses local-only default credentials from `.env.example`. Those values are for laptop demos, not shared environments.
-
-## Image trade-offs
-
-The API and worker use separate images from the same slim Python base. Multi-stage builds keep compilers out of the runtime image. The runtime user is UID 10001. Dependencies are pinned. Secrets are injected at runtime.
-
-The slim Debian image is larger than distroless or Alpine, but it avoids musl wheel issues and keeps health checks and debugging simpler. Distroless would shrink the attack surface further and is a reasonable later hardening step.
-
-## Testing
+## Local Kubernetes path
 
 ```bash
-make test-unit
-make test-integration
+./scripts/up.sh
+./scripts/integration-test.sh
 ```
 
-Integration tests expect local PostgreSQL and Redis. Stop the Compose API and worker first if those containers are publishing the same ports, otherwise the Compose worker will consume test jobs. The tests cover invalid requests, duplicate submissions, worker retries, malformed queue messages, dependency failures, stale-job recovery, and graceful shutdown.
+That sequence builds images, creates the kind cluster, loads images, installs metrics-server, installs the Helm release, installs Prometheus and Grafana, and submits a verification job.
+
+Useful endpoints after `up.sh`:
+
+- API: `http://127.0.0.1:30080`
+- Prometheus: `http://127.0.0.1:30090`
+- Grafana: `http://127.0.0.1:30030`
+
+Tear down with `./scripts/teardown.sh`.
+
+## Individual scripts
+
+1. `./scripts/build-images.sh`
+2. `./scripts/create-cluster.sh`
+3. `./scripts/load-images.sh`
+4. `./scripts/install-platform.sh`
+5. `./scripts/verify.sh`
+6. `./scripts/integration-test.sh`
+7. `./scripts/teardown.sh`
+
+## Terraform
+
+Local kind does not use Terraform. The optional Azure path lives in `infrastructure/terraform` and has not been applied. See [infrastructure/terraform/README.md](infrastructure/terraform/README.md).
+
+## GitOps
+
+See [docs/gitops.md](docs/gitops.md). CI builds an image. CD deploys a Git revision through Argo CD.
+
+## CI/CD
+
+`.github/workflows/ci.yaml` runs lint, tests, Helm validation, Terraform validation, image builds, Trivy scans, and SBOM generation. Critical or high findings fail the job. `.github/workflows/publish.yaml` publishes immutable `GITHUB_SHA` tags to GHCR.
+
+## Monitoring
+
+See [monitoring/README.md](monitoring/README.md).
+
+## Load testing
+
+```bash
+./load-testing/run.sh normal
+./load-testing/run.sh spike
+```
+
+Reports belong in `load-testing/results/` and must come from real runs.
+
+## Incident simulations
+
+See [incidents/README.md](incidents/README.md). These are lab exercises.
+
+## Troubleshooting
+
+- If NodePort `30080` does not answer, check `kubectl -n docproc get pods` and kind port mappings.
+- If `/ready` is 503, check PostgreSQL and Redis pods and the `docproc-secrets` Secret.
+- If HPA shows `<unknown>`, wait for metrics-server.
+- If integration tests on the host race Compose, stop the Compose API and worker first.
+
+## Security considerations
+
+- Images run as non-root.
+- Kubernetes secrets are created by script and are not committed.
+- NetworkPolicies default-deny traffic inside `docproc`. kind's default CNI does not enforce NetworkPolicy; the objects are still the desired policy.
+- The API has no authentication. That is acceptable only for this lab.
+- Grafana's local password is a lab default and must be changed anywhere shared.
 
 ## Known limitations
 
-- Kubernetes, Helm, Terraform, Argo CD, GitHub Actions, Grafana, k6, and incident drills are not in this revision.
-- Document content is stored in PostgreSQL and capped by `MAX_DOCUMENT_BYTES`.
-- Redis is a single instance with no Sentinel or Cluster configuration.
-- There is no authentication on the API. That is acceptable only for a local operations lab.
-- Compose credentials are default local values and must be replaced before any shared deployment.
-
-## Later phases
-
-The remaining platform work will add kind, Helm, metrics-server, Prometheus, Grafana, CI, GitOps, load tests, and an optional Azure path. Those pieces will be added only after they can be run and verified.
+- Azure AKS has not been deployed.
+- Redis and PostgreSQL are single-instance lab deployments.
+- NetworkPolicy enforcement needs a policy-capable CNI.
+- Document bodies are stored in PostgreSQL and size-capped.
+- Argo CD sync from Git requires the Application to point at a reachable remote.

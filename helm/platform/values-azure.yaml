@@ -1,0 +1,19 @@
+environment: azure
+imagePullPolicy: Always
+api:
+  replicaCount: 3
+  image:
+    repository: REPLACE_ME.azurecr.io/docproc-api
+    tag: REPLACE_ME
+worker:
+  replicaCount: 2
+  image:
+    repository: REPLACE_ME.azurecr.io/docproc-worker
+    tag: REPLACE_ME
+service:
+  apiType: ClusterIP
+ingress:
+  enabled: true
+  host: docproc.example.com
+postgres:
+  storage: 8Gi

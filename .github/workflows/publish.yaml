@@ -1,0 +1,34 @@
+name: publish
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push immutable tags
+        env:
+          API_IMAGE: ghcr.io/${{ github.repository }}/docproc-api
+          WORKER_IMAGE: ghcr.io/${{ github.repository }}/docproc-worker
+        run: |
+          docker build -f app/api/Dockerfile -t "${API_IMAGE}:${GITHUB_SHA}" .
+          docker build -f app/worker/Dockerfile -t "${WORKER_IMAGE}:${GITHUB_SHA}" .
+          docker push "${API_IMAGE}:${GITHUB_SHA}"
+          docker push "${WORKER_IMAGE}:${GITHUB_SHA}"
+      - name: Record image tag for GitOps
+        run: |
+          echo "Published ${GITHUB_SHA}."
+          echo "Update helm/platform/values-local.yaml or values-azure.yaml in a follow-up commit."
+          echo "CI builds the artifact. CD deploys only after Git desired state changes."

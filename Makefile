@@ -43,3 +43,14 @@ compose-down:
 
 compose-logs:
 	docker compose logs -f --tail=200
+
+helm-lint:
+	helm lint helm/platform
+	helm template docproc helm/platform -f helm/platform/values-local.yaml >/dev/null
+
+kind-up:
+	./scripts/up.sh
+
+kind-down:
+	./scripts/teardown.sh
+
