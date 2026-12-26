@@ -6,28 +6,36 @@ on:
     types: [completed]
 
 permissions:
-  contents: read
+  contents: write
   packages: write
+
+concurrency:
+  group: publish-and-update-gitops
+  cancel-in-progress: false
 
 jobs:
   publish:
-    # Only publish artifacts from successful CI runs triggered by pushes to main.
-    # Checkout the exact commit tested by CI, not whatever main points to later.
+    # Publish only successful CI runs caused by pushes to main.
+    # The exact tested commit is used for both the image tag and source checkout.
     if: >-
       ${{ github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check out the exact commit tested by CI
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
       - uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push immutable tags
+
+      - name: Build and push immutable images
         env:
           API_IMAGE: ghcr.io/${{ github.repository }}/docproc-api
           WORKER_IMAGE: ghcr.io/${{ github.repository }}/docproc-worker
@@ -37,10 +45,51 @@ jobs:
           docker build -f app/worker/Dockerfile -t "${WORKER_IMAGE}:${IMAGE_TAG}" .
           docker push "${API_IMAGE}:${IMAGE_TAG}"
           docker push "${WORKER_IMAGE}:${IMAGE_TAG}"
-      - name: Record image tag for GitOps
+
+      - name: Update Helm desired state for Argo CD
         env:
           IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+          API_IMAGE: ghcr.io/${{ github.repository }}/docproc-api
+          WORKER_IMAGE: ghcr.io/${{ github.repository }}/docproc-worker
         run: |
-          echo "Published ${IMAGE_TAG} after successful CI."
-          echo "Update helm/platform/values-local.yaml or values-azure.yaml in a follow-up commit."
-          echo "CD deploys only after Git desired state changes and Argo CD syncs."
+          # Never let an older, slower workflow run roll main back to an older image.
+          git fetch origin main
+          git checkout -B main origin/main
+          if [ "$(git rev-parse HEAD)" != "${IMAGE_TAG}" ]; then
+            echo "A newer commit is already on main; skipping stale GitOps update."
+            exit 0
+          fi
+
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import yaml
+
+          path = Path("helm/platform/values-local.yaml")
+          values = yaml.safe_load(path.read_text())
+          values["imagePullPolicy"] = "Always"
+          values["api"].setdefault("image", {})
+          values["api"]["image"].update({
+              "repository": os.environ["API_IMAGE"],
+              "tag": os.environ["IMAGE_TAG"],
+          })
+          values["worker"].setdefault("image", {})
+          values["worker"]["image"].update({
+              "repository": os.environ["WORKER_IMAGE"],
+              "tag": os.environ["IMAGE_TAG"],
+          })
+          path.write_text(yaml.safe_dump(values, sort_keys=False))
+          PY
+
+          if git diff --quiet -- helm/platform/values-local.yaml; then
+            echo "Helm values already reference this image; nothing to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/platform/values-local.yaml
+          git commit -m "chore(gitops): deploy ${IMAGE_TAG:0:12}"
+          # GITHUB_TOKEN-authored pushes do not recursively trigger push workflows.
+          git push origin HEAD:main
