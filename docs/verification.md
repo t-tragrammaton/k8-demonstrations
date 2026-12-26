@@ -41,8 +41,23 @@ These results are from a kind cluster on 25 Dec 2026, around 8:40–8:50 PM CT.
 
 Argo CD v2.13.3 synced `docproc-local` to `04c708b` on `main`. After the namespace Secret was created, the Application reported `Synced` and `Healthy`, and `/ready` returned 200.
 
+## CI to GitOps
+
+These results are from the GitHub Actions run on 25 Dec 2026, around 11:10–11:17 PM CT.
+
+- CI run [51901193066](https://github.com/t-tragrammaton/k8-demonstrations/actions/runs/51901193066) succeeded for `04c109ba3b499d989614342512c403be47a02377`. Python, Helm, Terraform, image scans, and the IaC scan all passed.
+- Publish run [51901299224](https://github.com/t-tragrammaton/k8-demonstrations/actions/runs/51901299224) succeeded after that CI run.
+- GHCR accepted `ghcr.io/t-tragrammaton/k8-demonstrations/docproc-api:04c109ba3b499d989614342512c403be47a02377` and `ghcr.io/t-tragrammaton/k8-demonstrations/docproc-worker:04c109ba3b499d989614342512c403be47a02377`. Both tags were pulled anonymously.
+- The publish workflow committed `e6ec06bac9d5bee23feee382b1604bb0bbd3978c` (`chore(gitops): deploy 04c109ba3b49`) and updated `helm/platform/values-local.yaml` to those image repositories, the commit SHA tag, and `imagePullPolicy: Always`.
+- That GitOps commit did not start another push workflow.
+- Argo CD synced `docproc-local` to `e6ec06b`. The Application reported `Synced` and `Healthy`.
+- API and worker pods ran the GHCR images above. API digest `sha256:c59c435641b99e7b85b889448a279365c54b0a93a2e9e34cf0dc3719f8c408bb`. Worker digest `sha256:176ccaca648202e6ef6b36849339f90931f21e1cd596264598c46fb40918ac9e`.
+- The PostSync migrate pod `docproc-migrate-9gkz7` reached `Succeeded`.
+- `/ready` returned 200, and job `383285c0-146b-4dd6-ab31-4f10e14d26f7` reached `completed`.
+
 ## Other checks
 
 - 11 unit tests passed
+- 17 integration tests passed
 - Helm lint passed
 - Terraform validate passed for the Azure environment
