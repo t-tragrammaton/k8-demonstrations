@@ -1,10 +1,17 @@
 environment: local
 api:
   replicaCount: 2
+  image:
+    repository: ghcr.io/t-tragrammaton/k8-demonstrations/docproc-api
+    tag: 04c109ba3b499d989614342512c403be47a02377
 worker:
   replicaCount: 1
+  image:
+    repository: ghcr.io/t-tragrammaton/k8-demonstrations/docproc-worker
+    tag: 04c109ba3b499d989614342512c403be47a02377
 service:
   apiType: NodePort
   apiNodePort: 30080
 ingress:
   enabled: false
+imagePullPolicy: Always
