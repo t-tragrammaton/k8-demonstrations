@@ -55,6 +55,17 @@ These results are from the GitHub Actions run on 25 Dec 2026, around 11:10–11:
 - The PostSync migrate pod `docproc-migrate-9gkz7` reached `Succeeded`.
 - `/ready` returned 200, and job `383285c0-146b-4dd6-ab31-4f10e14d26f7` reached `completed`.
 
+## HPA and GitOps recheck
+
+These results are from 26 Dec 2026, around 8:10–8:20 AM CT. Before the fix, Argo CD self-heal reset the API Deployment to the Helm replica count while the HPA scaled it, the Application went `OutOfSync`, and probes timed out during the replica fight.
+
+- CI run [51959189898](https://github.com/t-tragrammaton/k8-demonstrations/actions/runs/51959189898) succeeded for `6a448f3c93af238717529daf76904a2dbd82ad1f`. Python, Helm, Terraform, image scans, and the IaC scan all passed.
+- Publish run [51959313191](https://github.com/t-tragrammaton/k8-demonstrations/actions/runs/51959313191) succeeded, pushed the commit-SHA images, and committed `988c515c4ce98bcaf2202c04181e2d8ad126bad1` (`chore(gitops): deploy 6a448f3c93af`).
+- The publish workflow then dispatched CI run [51959409824](https://github.com/t-tragrammaton/k8-demonstrations/actions/runs/51959409824) on `988c515`. That run succeeded. No publish run was created for the GitOps commit.
+- GHCR tags `ghcr.io/t-tragrammaton/k8-demonstrations/docproc-api:6a448f3c93af238717529daf76904a2dbd82ad1f` and `ghcr.io/t-tragrammaton/k8-demonstrations/docproc-worker:6a448f3c93af238717529daf76904a2dbd82ad1f` were pulled. API digest `sha256:08312a5d474d4ba9b75ae36d37406b1ec8fb828c791f804de8a231eac85682a4`. Worker digest `sha256:108c342bc8518c9843b71633642602c3d7a65043cf432e6eb64ed77b01cb7014`.
+- Argo CD synced `docproc-local` to `988c515` and reported `Synced` and `Healthy` while the API Deployment stayed at 3 replicas and the HPA reported `AbleToScale=True` and `ScalingActive=True`.
+- The PostSync migrate job completed. `/ready`, Prometheus, and Grafana returned 200. Job `d5abe4e5-394c-41c4-bd48-e8defe143144` reached `completed`.
+
 ## Other checks
 
 - 11 unit tests passed
