@@ -1,8 +1,9 @@
 name: publish
 
 on:
-  push:
-    branches: [main]
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -10,9 +11,17 @@ permissions:
 
 jobs:
   publish:
+    # Only publish artifacts from successful CI runs triggered by pushes to main.
+    # Checkout the exact commit tested by CI, not whatever main points to later.
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567
         with:
           registry: ghcr.io
@@ -22,13 +31,16 @@ jobs:
         env:
           API_IMAGE: ghcr.io/${{ github.repository }}/docproc-api
           WORKER_IMAGE: ghcr.io/${{ github.repository }}/docproc-worker
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
         run: |
-          docker build -f app/api/Dockerfile -t "${API_IMAGE}:${GITHUB_SHA}" .
-          docker build -f app/worker/Dockerfile -t "${WORKER_IMAGE}:${GITHUB_SHA}" .
-          docker push "${API_IMAGE}:${GITHUB_SHA}"
-          docker push "${WORKER_IMAGE}:${GITHUB_SHA}"
+          docker build -f app/api/Dockerfile -t "${API_IMAGE}:${IMAGE_TAG}" .
+          docker build -f app/worker/Dockerfile -t "${WORKER_IMAGE}:${IMAGE_TAG}" .
+          docker push "${API_IMAGE}:${IMAGE_TAG}"
+          docker push "${WORKER_IMAGE}:${IMAGE_TAG}"
       - name: Record image tag for GitOps
+        env:
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
         run: |
-          echo "Published ${GITHUB_SHA}."
+          echo "Published ${IMAGE_TAG} after successful CI."
           echo "Update helm/platform/values-local.yaml or values-azure.yaml in a follow-up commit."
-          echo "CI builds the artifact. CD deploys only after Git desired state changes."
+          echo "CD deploys only after Git desired state changes and Argo CD syncs."
