@@ -1,0 +1,98 @@
+services:
+  postgres:
+    image: postgres:16.6-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-docproc}
+      POSTGRES_USER: ${POSTGRES_USER:-docproc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docproc}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docproc} -d ${POSTGRES_DB:-docproc}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.2-bookworm
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      dockerfile: app/api/Dockerfile
+    environment:
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-docproc}:${POSTGRES_PASSWORD:-docproc}@postgres:5432/${POSTGRES_DB:-docproc}
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: app/api/Dockerfile
+    environment:
+      APP_ENV: compose
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docproc}:${POSTGRES_PASSWORD:-docproc}@postgres:5432/${POSTGRES_DB:-docproc}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-docproc}:${POSTGRES_PASSWORD:-docproc}@postgres:5432/${POSTGRES_DB:-docproc}
+      REDIS_URL: redis://redis:6379/0
+      PROCESS_DELAY_MS: ${PROCESS_DELAY_MS:-50}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-3}
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 8
+      start_period: 15s
+    stop_grace_period: 25s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: app/worker/Dockerfile
+    environment:
+      APP_ENV: compose
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docproc}:${POSTGRES_PASSWORD:-docproc}@postgres:5432/${POSTGRES_DB:-docproc}
+      REDIS_URL: redis://redis:6379/0
+      PROCESS_DELAY_MS: ${PROCESS_DELAY_MS:-50}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-3}
+      JOB_RETRY_BACKOFF_SECONDS: ${JOB_RETRY_BACKOFF_SECONDS:-1}
+      WORKER_METRICS_PORT: "9101"
+    ports:
+      - "9101:9101"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 25s
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
