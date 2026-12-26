@@ -37,6 +37,10 @@ These results are from a kind cluster on 25 Dec 2026, around 8:40–8:50 PM CT.
 | normal, 5 VUs, 30s | 348 | 0 | 699 ms |
 | spike, up to 40 VUs, 50s | 453 | 0 | 5.91 s |
 
+## GitOps
+
+Argo CD v2.13.3 synced `docproc-local` to `04c708b` on `main`. After the namespace Secret was created, the Application reported `Synced` and `Healthy`, and `/ready` returned 200.
+
 ## Other checks
 
 - 11 unit tests passed

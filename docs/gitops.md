@@ -5,9 +5,10 @@ CI builds and scans an image. CD deploys a Git revision. A green image build doe
 ## Install
 
 ```bash
-./scripts/create-secrets.sh
 ./scripts/install-argocd.sh
 ```
+
+`install-argocd.sh` applies the Application, waits for the `docproc` namespace, then creates `docproc-secrets`.
 
 The Application in `gitops/applications/docproc-local.yaml` tracks `helm/platform` on `main` with automated sync, self-heal, and prune.
 
